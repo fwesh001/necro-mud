@@ -16,7 +16,9 @@ export type CommandType =
   | 'CAST'     // Cast a spell / use a commit scroll (args[0] = spell)
   | 'REPO'     // Load a GitHub repository into the dungeon (args[0] = owner/repo)
   | 'TOP'      // Display the XP leaderboard and developer rankings
-  | 'SAY';     // Send a chat message to the room (args = message words)
+  | 'SAY'      // Send a chat message to the room (args = message words)
+  | 'NEW'      // Start a fresh adventurer progress
+  | 'RESET';   // Reset adventurer progress
 
 export interface CommandPacket {
   /** Packet discriminator — always "command" for client→server */

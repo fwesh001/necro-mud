@@ -13,8 +13,9 @@ import { DungeonState } from '../engine/dungeon.js';
 import { parseAndExecute } from '../commands/parser.js';
 import { renderRoomDescription } from '../ansi/renderer.js';
 import { getWelcomeBanner } from '../ansi/banner.js';
+import { getNextPlayerCounter } from '../engine/persistence.js';
 
-let nextPlayerId = 1;
+let nextPlayerId = getNextPlayerCounter();
 
 /** Active WebSocket connections indexed by player ID for room-scoped broadcasts */
 const playerSockets = new Map<string, WebSocket>();
@@ -52,53 +53,77 @@ export async function handleConnection(
     return;
   }
 
-  const playerId = `player-${nextPlayerId++}`;
-  const playerName = `Adventurer-${playerId.split('-')[1]!.padStart(4, '0')}`;
+  // Parse query parameters for session re-attachment
+  const parsedUrl = new URL(req.url ?? '/', 'http://localhost');
+  const requestedPlayerId = parsedUrl.searchParams.get('playerId');
+
+  let player = requestedPlayerId ? dungeon.reconnectPlayer(requestedPlayerId) : undefined;
+  const isReconnected = Boolean(player);
+
+  if (!player) {
+    const assignedId = `player-${nextPlayerId++}`;
+    const assignedName = `Adventurer-${assignedId.split('-')[1]!.padStart(4, '0')}`;
+    player = dungeon.addPlayer({
+      id: assignedId,
+      name: assignedName,
+      hp: 100,
+      maxHp: 100,
+      attack: 12,
+      defense: 8,
+      xp: 0,
+      currentRoomId: 'entrance',
+      inventory: [],
+      visitedRooms: ['entrance'],
+      connectedAt: Date.now(),
+    });
+  }
+
+  const playerId = player.id;
+  const playerName = player.name;
   const ip = req.socket.remoteAddress ?? 'unknown';
 
-  console.log(`[WS] ${playerName} connected from ${ip}`);
+  console.log(`[WS] ${playerName} (${playerId}) ${isReconnected ? 'reconnected' : 'connected'} from ${ip}`);
   playerSockets.set(playerId, ws);
 
-  // Create player and place in entrance
-  const player = dungeon.addPlayer({
-    id: playerId,
-    name: playerName,
-    hp: 100,
-    maxHp: 100,
-    attack: 12,
-    defense: 8,
-    xp: 0,
-    currentRoomId: 'entrance',
-    inventory: [],
-    visitedRooms: ['entrance'],
-    connectedAt: Date.now(),
-  });
-
-  // Send welcome event with active dungeon metadata
+  // Send welcome event with active dungeon metadata and full player state
   sendEvent(ws, {
     type: 'event',
     event: 'welcome',
     payload: {
       playerId: player.id,
       playerName: player.name,
+      reconnected: isReconnected,
+      player: {
+        hp: player.hp,
+        maxHp: player.maxHp,
+        attack: player.attack,
+        defense: player.defense,
+        xp: player.xp,
+        bugsSquashed: player.bugsSquashed ?? 0,
+        title: player.title,
+        inventory: player.inventory,
+        currentRoomId: player.currentRoomId,
+      },
       mountedRepo: dungeon.getMountedRepo(),
       roomCount: dungeon.getRoomCount(),
       monsterCount: dungeon.getMonsterCount(),
       isLive: dungeon.isLiveRepo(),
       banner: getWelcomeBanner(),
-      message: `${FG[AnsiColor.BrightGreen]}Welcome, ${player.name}. Your repository awaits...${RESET}\r\nType ${FG[AnsiColor.BrightYellow]}HELP${RESET} for a list of commands.\r\n`,
+      message: isReconnected
+        ? `${FG[AnsiColor.BrightGreen]}✓ Welcome back, ${player.name}. Session restored (${player.xp} XP, ${player.bugsSquashed ?? 0} bugs squashed).${RESET}\r\n`
+        : `${FG[AnsiColor.BrightGreen]}Welcome, ${player.name}. Your repository awaits...${RESET}\r\nType ${FG[AnsiColor.BrightYellow]}HELP${RESET} for a list of commands.\r\n`,
     },
     playerId: player.id,
     timestamp: Date.now(),
   });
 
-  // Send initial room description
-  const entranceRoom = dungeon.getRoom('entrance');
-  if (entranceRoom) {
+  // Send initial room description (current room for reconnected players)
+  const currentRoom = dungeon.getRoom(player.currentRoomId) ?? dungeon.getRoom('entrance');
+  if (currentRoom) {
     const roomAnsi = renderRoomDescription(
-      entranceRoom,
-      dungeon.getRoomMonsters(entranceRoom.id),
-      dungeon.getRoomPlayers(entranceRoom.id).filter(p => p.id !== playerId),
+      currentRoom,
+      dungeon.getRoomMonsters(currentRoom.id),
+      dungeon.getRoomPlayers(currentRoom.id).filter(p => p.id !== player.id),
     );
     sendEvent(ws, {
       type: 'event',

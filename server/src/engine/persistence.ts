@@ -115,10 +115,48 @@ export function savePlayer(player: Player): void {
 }
 
 /**
- * Get sorted leaderboard (descending by XP, then bugs squashed).
+ * Get next safe numeric ID counter by scanning all existing records.
  */
-export function getLeaderboard(): PersistedPlayerState[] {
-  const players = Array.from(loadPersistedPlayers().values());
+export function getNextPlayerCounter(): number {
+  const existing = loadPersistedPlayers();
+  let maxId = 0;
+  for (const player of existing.values()) {
+    const match = player.id.match(/^player-(\d+)$/);
+    if (match) {
+      const num = parseInt(match[1]!, 10);
+      if (num > maxId) maxId = num;
+    }
+  }
+  return maxId + 1;
+}
+
+/**
+ * Get sorted leaderboard (descending by XP, then bugs squashed).
+ * Merges any active online players to guarantee live real-time values.
+ */
+export function getLeaderboard(activePlayers?: Iterable<Player>): PersistedPlayerState[] {
+  const map = loadPersistedPlayers();
+
+  if (activePlayers) {
+    for (const player of activePlayers) {
+      map.set(player.name.toLowerCase(), {
+        id: player.id,
+        name: player.name,
+        hp: player.hp,
+        maxHp: player.maxHp,
+        attack: player.attack,
+        defense: player.defense,
+        xp: player.xp,
+        inventory: [...player.inventory],
+        visitedRooms: [...player.visitedRooms],
+        bugsSquashed: player.bugsSquashed ?? 0,
+        title: computePlayerTitle(player.xp),
+        lastSeen: Date.now(),
+      });
+    }
+  }
+
+  const players = Array.from(map.values());
   return players.sort((a, b) => b.xp - a.xp || b.bugsSquashed - a.bugsSquashed);
 }
 

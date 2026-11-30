@@ -16,7 +16,11 @@ import {
 } from '../engine/combat.js';
 import { generateDungeonFromRepo } from '../engine/github-parser.js';
 import { generateAiNarration, hasAiDmKey } from '../engine/ai-dm.js';
-import { getLeaderboard } from '../engine/persistence.js';
+import {
+  getLeaderboard,
+  savePlayer,
+  computePlayerTitle,
+} from '../engine/persistence.js';
 import {
   renderRoomDescription,
   renderCombatResult,
@@ -102,7 +106,12 @@ export function parseAndExecute(
       break;
 
     case 'TOP':
-      handleLeaderboard(ws, packet.playerId);
+      handleLeaderboard(ws, dungeon, packet.playerId);
+      break;
+
+    case 'NEW':
+    case 'RESET':
+      handleReset(ws, dungeon, packet.playerId);
       break;
 
     case 'SAY':
@@ -181,8 +190,8 @@ function handleStatus(ws: WebSocket, dungeon: DungeonState, playerId: string): v
   });
 }
 
-function handleLeaderboard(ws: WebSocket, playerId: string): void {
-  const records = getLeaderboard();
+function handleLeaderboard(ws: WebSocket, dungeon: DungeonState, playerId: string): void {
+  const records = getLeaderboard(dungeon.getAllPlayers());
   sendEvent(ws, {
     type: 'event',
     event: 'leaderboard-view',
@@ -193,6 +202,46 @@ function handleLeaderboard(ws: WebSocket, playerId: string): void {
     playerId,
     timestamp: Date.now(),
   });
+}
+
+function handleReset(ws: WebSocket, dungeon: DungeonState, playerId: string): void {
+  const player = dungeon.getPlayer(playerId);
+  if (player) {
+    player.xp = 0;
+    player.bugsSquashed = 0;
+    player.inventory = [];
+    player.hp = player.maxHp;
+    player.title = computePlayerTitle(0);
+    player.currentRoomId = 'entrance';
+    player.visitedRooms = ['entrance'];
+    savePlayer(player);
+
+    sendEvent(ws, {
+      type: 'event',
+      event: 'welcome',
+      payload: {
+        reset: true,
+        playerId: player.id,
+        playerName: player.name,
+        player: {
+          hp: player.hp,
+          maxHp: player.maxHp,
+          attack: player.attack,
+          defense: player.defense,
+          xp: player.xp,
+          bugsSquashed: player.bugsSquashed,
+          title: player.title,
+          inventory: player.inventory,
+          currentRoomId: player.currentRoomId,
+        },
+        message: `\r\n${FG[AnsiColor.BrightYellow]}✦ Character progress reset to Level 0 (Intern Drifter). A clean slate awaits.${RESET}\r\n`,
+      },
+      playerId,
+      timestamp: Date.now(),
+    });
+
+    handleLook(ws, dungeon, playerId);
+  }
 }
 
 function handleAttack(
@@ -267,6 +316,9 @@ function handleAttack(
 
   // Broadcast kill to other players in the room
   if (result.targetSlain) {
+    player.title = computePlayerTitle(player.xp);
+    savePlayer(player);
+
     broadcastToRoom(wss, dungeon, player.currentRoomId, {
       type: 'event',
       event: 'monster-slain',
@@ -485,6 +537,9 @@ function handlePatch(
   });
 
   if (result.solved) {
+    player.title = computePlayerTitle(player.xp);
+    savePlayer(player);
+
     broadcastToRoom(
       wss,
       dungeon,
@@ -562,6 +617,9 @@ function handleCast(
   });
 
   if (result.targetSlain && targetMonster) {
+    player.title = computePlayerTitle(player.xp);
+    savePlayer(player);
+
     broadcastToRoom(
       wss,
       dungeon,

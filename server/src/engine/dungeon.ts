@@ -172,6 +172,54 @@ export class DungeonState {
     return this.players.get(id);
   }
 
+  getAllPlayers(): Player[] {
+    return Array.from(this.players.values());
+  }
+
+  /**
+   * Reconnect or restore an existing player by ID.
+   */
+  reconnectPlayer(playerId: string): Player | undefined {
+    const existing = this.players.get(playerId);
+    if (existing) {
+      existing.title = computePlayerTitle(existing.xp);
+      return existing;
+    }
+
+    const savedMap = loadPersistedPlayers();
+    for (const saved of savedMap.values()) {
+      if (saved.id === playerId) {
+        const restored: Player = {
+          id: saved.id,
+          name: saved.name,
+          hp: saved.hp,
+          maxHp: saved.maxHp,
+          attack: saved.attack,
+          defense: saved.defense,
+          xp: saved.xp,
+          currentRoomId: saved.visitedRooms[saved.visitedRooms.length - 1] ?? 'entrance',
+          inventory: [...saved.inventory],
+          visitedRooms: saved.visitedRooms.length > 0 ? [...saved.visitedRooms] : ['entrance'],
+          bugsSquashed: saved.bugsSquashed,
+          title: computePlayerTitle(saved.xp),
+          connectedAt: Date.now(),
+        };
+
+        if (!this.rooms.has(restored.currentRoomId)) {
+          restored.currentRoomId = 'entrance';
+        }
+
+        this.players.set(restored.id, restored);
+        const room = this.rooms.get(restored.currentRoomId);
+        if (room && !room.playerIds.includes(restored.id)) {
+          room.playerIds.push(restored.id);
+        }
+        return restored;
+      }
+    }
+    return undefined;
+  }
+
   getPlayerCount(): number {
     return this.players.size;
   }

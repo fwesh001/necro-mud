@@ -182,6 +182,26 @@ export default function HomePage() {
         }
         if (typeof payload.roomCount === 'number') next.roomCount = payload.roomCount;
         if (typeof payload.monsterCount === 'number') next.monsterCount = payload.monsterCount;
+
+        const p = payload.player as
+          | {
+              hp?: number;
+              maxHp?: number;
+              xp?: number;
+              bugsSquashed?: number;
+              title?: string;
+              inventory?: string[];
+            }
+          | undefined;
+
+        if (p) {
+          if (typeof p.hp === 'number') next.hp = p.hp;
+          if (typeof p.maxHp === 'number') next.maxHp = p.maxHp;
+          if (typeof p.xp === 'number') next.xp = p.xp;
+          if (typeof p.bugsSquashed === 'number') next.bugsSquashed = p.bugsSquashed;
+          if (typeof p.title === 'string') next.title = p.title;
+          if (Array.isArray(p.inventory)) next.inventory = [...p.inventory];
+        }
       }
 
       if (packet.event === 'room-description' && typeof payload.ansi === 'string') {

@@ -219,7 +219,19 @@ export function Terminal({
     onConnectionChangeRef.current?.('connecting', null);
 
     try {
-      const ws = new WebSocket(effectiveWsUrl);
+      let targetWsUrl = effectiveWsUrl;
+      try {
+        const savedPlayerId = typeof window !== 'undefined' ? localStorage.getItem('necro_player_id') : null;
+        if (savedPlayerId) {
+          const urlObj = new URL(targetWsUrl);
+          urlObj.searchParams.set('playerId', savedPlayerId);
+          targetWsUrl = urlObj.toString();
+        }
+      } catch {
+        // Ignore localStorage restrictions
+      }
+
+      const ws = new WebSocket(targetWsUrl);
       wsRef.current = ws;
 
       ws.onopen = () => {
@@ -243,6 +255,17 @@ export function Terminal({
 
             if (packet.event === 'welcome' && typeof payload.playerId === 'string') {
               playerIdRef.current = payload.playerId;
+              try {
+                if (typeof window !== 'undefined') {
+                  if (payload.reset) {
+                    localStorage.removeItem('necro_player_id');
+                  } else {
+                    localStorage.setItem('necro_player_id', payload.playerId);
+                  }
+                }
+              } catch {
+                // Ignore storage exceptions
+              }
             }
 
             onServerEventRef.current?.(packet);

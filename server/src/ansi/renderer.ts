@@ -228,7 +228,8 @@ export function renderCombatResult(result: CombatResultPayload): string {
 export function renderStatusView(player: Player): string {
   const lines: string[] = [];
 
-  const title = player.title || computePlayerTitle(player.xp);
+  const title = computePlayerTitle(player.xp);
+  player.title = title;
   lines.push(`${FG[AnsiColor.BrightCyan]}Name:${RESET}   ${player.name}  ${DIM}(${title})${RESET}`);
   lines.push(`${FG[AnsiColor.BrightGreen]}HP:${RESET}     ${renderHpBar(player.hp, player.maxHp, 20)} ${player.hp}/${player.maxHp}`);
   lines.push(`${FG[AnsiColor.BrightRed]}ATK:${RESET}    ${player.attack}`);
@@ -348,7 +349,7 @@ export function renderLeaderboard(
           : AnsiColor.White;
 
       lines.push(
-        ` ${FG[color]}${rank}${name}${title}${xp}${bugs}${RESET}`
+        ` ${FG[color]}${rank} ${name} ${title} ${xp} ${bugs}${RESET}`
       );
     });
   }
