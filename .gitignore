@@ -29,6 +29,10 @@ Thumbs.db
 *.log
 npm-debug.log*
 
+# Internal hackathon submission notes & drafts
+.submission/
+Kiroween ideas.md
+
 # Explicitly preserve .kiro for hackathon judging
 !.kiro/
 

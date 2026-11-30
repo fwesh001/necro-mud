@@ -68,29 +68,43 @@ pnpm run dev
 pnpm run play
 ```
 
-### Access
+### Live Production Endpoints
 
-| Service   | URL                        |
+| Platform | Endpoint / Access | Description |
+|:---------|:------------------|:------------|
+| **Web Client (Live)** | [https://necro-mud.vercel.app](https://necro-mud.vercel.app) | Production Next.js 15 CRT web terminal on Vercel |
+| **Server Backend** | [https://necro-mud-server.onrender.com](https://necro-mud-server.onrender.com) | Production MUD engine & WebSocket server on Render |
+| **WebSocket** | `wss://necro-mud-server.onrender.com` | Production WebSocket endpoint |
+| **Telnet Bridge** | `telnet necro-mud-server.onrender.com 2323` | Raw RFC 854 dial-in terminal access |
+| **Health Check** | [https://necro-mud-server.onrender.com/api/health](https://necro-mud-server.onrender.com/api/health) | Live status, room count, active repo & AI DM status |
+
+### Local Development Access
+
+| Service   | Local URL                  |
 |:----------|:---------------------------|
 | Client    | http://localhost:3000       |
 | Server    | http://localhost:4000       |
 | WebSocket | ws://localhost:4000         |
+| Telnet    | `telnet localhost 2323`     |
 | Health    | http://localhost:4000/api/health |
 
 ### Individual Commands
 
 ```bash
 # Build everything
-npm run build
+pnpm run build
 
 # Run server only
-npm run dev:server
+pnpm run dev:server
 
 # Run client only
-npm run dev:client
+pnpm run dev:client
 
 # Type-check entire project
-npm run typecheck
+pnpm run typecheck
+
+# Run fast-check Property-Based Testing
+pnpm --filter @necro-mud/client test:pbt
 ```
 
 ## 🗂 Project Structure
